@@ -1,125 +1,88 @@
-# Hyperjump Annotation Suite Harness
+# Networknt Annotation Harness
 
-A small Node.js harness for the official JSON Schema annotation test suite.
+This repository is my annotation-suite harness for
+`networknt/json-schema-validator`.
 
-This repository targets `@hyperjump/json-schema` and turns the annotation suite
-fixtures into a runnable CLI with pass/fail reporting, per-file execution, and
-failure diffs that show which annotation assertion did not match.
+The basic job of the harness is simple: load the official annotation test
+files, run them through networknt with annotation collection turned on, and
+check whether the annotations that come back match what the suite expects.
 
-## Why This Repo Exists
+I did not start with networknt immediately. I spent time looking at a few
+implementations first and trying small experiments so I could understand what
+the annotation suite actually needs from a validator. Once that felt clearer, I
+rebuilt the repository around networknt and kept that as the final target.
 
-I built this as a GSoC qualification-task style project focused on annotation
-tests rather than ordinary valid/invalid validation tests.
+The short version of why I landed here is that networknt supports current
+drafts, exposes annotation collection, and gives structured output that a
+harness can inspect. That was enough to make it a reasonable final target for
+this repository.
 
-The harness does four things:
-
-- loads suite files from `JSON-Schema-Test-Suite/annotations/tests`
-- registers each schema with Hyperjump's draft 2020-12 implementation
-- collects emitted annotations through Hyperjump's annotation plugin
-- compares actual annotations against the suite's expected assertions
-
-## Target Implementation
-
-The annotation runner in this repo is built around `@hyperjump/json-schema`.
-
-Why Hyperjump:
-
-- it exposes annotation data through a public plugin API
-- it can be driven directly from a small standalone Node.js harness
-- it supports the draft 2020-12 annotation behavior this suite exercises
-
-Implementation-selection notes are in
+More detail on the implementation choice is in
 [IMPLEMENTATION_SELECTION.md](./IMPLEMENTATION_SELECTION.md).
 
-## Current Result
+## What It Does
 
-On this repository state, the full annotation suite in the local test-suite copy
-passes:
+- reads the annotation files under `JSON-Schema-Test-Suite/annotations/tests`
+- builds schemas with networknt draft 2020-12 support
+- enables annotation collection for each validation run
+- gathers annotations by instance location, keyword, and schema location
+- compares those annotations against the suite's `assertions`
+- prints pass/fail output and useful failure details
 
-`55/55 tests passed across 7 annotation files`
+## Current Status
 
-Recorded run details are in
-[RESULTS.md](./RESULTS.md).
+The harness compiles and runs.
 
-The same full run is exercised in CI through
-`.github/workflows/annotations.yml`.
+The current full-suite result is:
 
-## Requirements
+`42 passed, 13 failed`
 
-- Node.js 18+
-- npm
+The failures are not all over the place. They mostly cluster around a few
+specific areas:
 
-## Install
+- some metadata annotations are missing
+- content annotations are showing up where the suite expects none
+- a few schema locations still need better normalization
+- some `not` / unevaluated cases still need work
+
+I wrote those up in [RESULTS.md](./RESULTS.md) instead of pretending the
+harness was already finished. For this kind of task, the failure pattern is
+part of the useful output.
+
+## Build
 
 ```bash
-npm install
+mvn compile
 ```
 
-For reproducible installs in CI:
+## Run
+
+Run the full suite:
 
 ```bash
-npm ci
+mvn exec:java -Dexec.mainClass=AnnotationHarness
 ```
 
-## Usage
-
-Run the full annotation suite:
+Run a single file:
 
 ```bash
-npm test
-```
-
-Run a single suite file:
-
-```bash
-node annotation-runner.js meta-data.json
-node annotation-runner.js JSON-Schema-Test-Suite/annotations/tests/meta-data.json
-```
-
-Use quiet output:
-
-```bash
-node annotation-runner.js --quiet
-```
-
-Select a release filter for `compatibility` metadata:
-
-```bash
-node annotation-runner.js --dialect=2020
+mvn exec:java -Dexec.mainClass=AnnotationHarness -Dexec.args="JSON-Schema-Test-Suite/annotations/tests/meta-data.json"
 ```
 
 ## Example Output
 
 ```text
-running annotation tests...
-
---- annotations/meta-data.json ---
-pass | title is collected as an annotation
-pass | description is collected as an annotation
-fail | deprecated is collected as an annotation
+PASS: `title` is an annotation
+PASS: `description` is an annotation
+FAIL: `deprecated` is an annotation
   assertion: keyword=deprecated at location=
   expected: {"#":true}
-  actual: missing
-
-result: 6/7 passed | fail: 1
+  actual: {}
 ```
 
-## Project Layout
+## Repository Layout
 
-- `annotation-runner.js` annotation-suite harness
-- `IMPLEMENTATION_SELECTION.md` target-selection rationale
-- `RESULTS.md` captured run results and observations
-- `.github/workflows/annotations.yml` CI job for the harness
-- `JSON-Schema-Test-Suite/` local copy of the upstream suite
-
-## Notes
-
-- The qualification deliverable in this repo is the annotation harness.
-- The runner compares annotation assertions by instance location and keyword.
-- If an assertion fails, the runner prints the failing keyword, location,
-  expected annotation map, and actual annotation map.
-
-## Upstream Source
-
-- JSON Schema Test Suite: https://github.com/json-schema-org/JSON-Schema-Test-Suite
-- Hyperjump JSON Schema: https://github.com/hyperjump-io/json-schema
+- `pom.xml` Maven build file
+- `src/main/java/AnnotationHarness.java` harness implementation
+- `JSON-Schema-Test-Suite/` local copy of the suite files
+- `.github/workflows/annotations.yml` CI workflow

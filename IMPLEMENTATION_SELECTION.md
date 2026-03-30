@@ -1,74 +1,82 @@
 # Implementation Selection
 
-## Goal
+I did not want to grab the first validator I recognized and start coding.
+The task makes implementation choice part of the work, so I spent some time
+looking at what would actually make sense for the annotation suite.
 
-Build a qualification-task style harness for the official JSON Schema annotation
-test suite using an implementation that can expose annotation results through a
-public API.
+The main thing I needed was not just “a validator that supports JSON Schema”.
+For the annotation suite, I need to be able to recover:
 
-## What I Needed From The Target
+- where an annotation was produced
+- which keyword produced it
+- what schema location it came from
+- what value was attached to it
 
-- a runnable implementation with annotation support
-- a way to collect annotation output without patching private internals
-- a stack I could turn into a small, reproducible harness quickly
-- a result that would stay focused on annotation behavior rather than generic
-  validation tests
+That ruled out some otherwise convenient choices.
 
-## Implementations Considered
+## What I Looked At
 
 ### AJV
 
-I initially used AJV in this repository for ordinary validation tests, but it
-was not a good fit for the annotation harness itself. The annotation suite needs
-per-instance annotation results keyed by schema location and keyword. AJV worked
-for `valid` / `invalid` checks in a separate runner, but not as the primary
-engine for this annotation task.
+AJV was an easy place to start when I was thinking about quick experiments, but
+it did not feel like the best final target for this repository. The core problem
+here is not ordinary validation. It is getting annotation output back in a form
+that a harness can compare cleanly.
 
-Outcome: rejected for the annotation harness.
+So AJV was useful to think about, but I did not keep it.
 
 ### `python-jsonschema`
 
-`python-jsonschema` is a strong implementation, but it was not the right target
-for this repo because I wanted the harness to stay in a small Node.js codebase
-and to use a direct annotation API rather than shift the submission to Python.
+I also looked at `python-jsonschema` while exploring options. It is a useful
+reference point, but I did not want this repository to turn into a Python
+submission.
 
-Outcome: not selected for this repository.
-
-### `networknt/json-schema-validator`
-
-`networknt` was a serious option because it is a mature Java validator with
-annotation-related APIs. I did not choose it for this repository because this
-submission was already centered on a Node.js harness, and I wanted one coherent
-implementation story rather than a mixed Java/Node deliverable.
-
-Outcome: considered, not selected for this repository.
+So I moved on.
 
 ### `@hyperjump/json-schema`
 
-Hyperjump was the best fit for this codebase. It exposes annotation information
-through its experimental annotation plugin, which is exactly what the official
-annotation suite needs. That let me write the harness as a thin integration
-layer instead of a fork or an implementation patch.
+Hyperjump was the most useful exploration target for me early on. It helped me
+understand the practical side of the annotation suite:
 
-Outcome: selected.
+- what the assertions look like
+- how expected vs actual comparison needs to work
+- how schema locations end up needing normalization
 
-## Why Hyperjump Was Chosen
+That made it a good place to prototype and learn the shape of the problem.
 
-- The public annotation plugin made annotation collection feasible.
-- The harness could stay small and focused on suite execution and result
-  comparison.
-- The implementation already supports draft 2020-12, which matches the suite
-  files bundled in this repository.
-- The result is a runnable artifact that demonstrates how to map official suite
-  assertions onto real implementation output.
+I still did not keep it as the final target. Once I understood the suite well
+enough, I wanted the final repository to be centered on a different
+implementation choice.
 
-## Scope Of This Submission
+### `networknt/json-schema-validator`
 
-This repository is not trying to be a general-purpose JSON Schema test runner.
-It is specifically a harness for the official annotation suite against one
-implementation, with reproducible CLI and CI execution.
+Networknt ended up being the final target because it gave me what I needed for
+the actual harness:
 
-## References
+- current draft support, including 2020-12
+- annotation collection controls
+- structured output I could inspect
+- a reasonable implementation to wrap with a standalone harness
 
-- Hyperjump JSON Schema: https://github.com/hyperjump-io/json-schema
-- JSON Schema Test Suite: https://github.com/json-schema-org/JSON-Schema-Test-Suite
+That was enough to make it the best final choice for this repository.
+
+## Why I Kept Networknt
+
+By the time I moved from exploration to the final repo, networknt was the one
+that made the most sense to keep working on.
+
+It let me do all the parts I wanted in one place:
+
+- make a real target choice I could explain
+- build a runnable harness around it
+- run the suite and get concrete results back
+
+That is why this repository ended up as a networknt harness instead of staying
+as a smaller exploration prototype.
+
+## Sources
+
+- networknt/json-schema-validator README:
+  https://github.com/networknt/json-schema-validator
+- JSON Schema Test Suite:
+  https://github.com/json-schema-org/JSON-Schema-Test-Suite

@@ -1,59 +1,91 @@
 # Results
 
-## Full Annotation Run
+This is the current state of the networknt harness after a full run
+against the bundled annotation suite.
 
-Command:
+I compiled the harness, ran all seven annotation files, and got this result:
 
-```bash
-node annotation-runner.js --quiet
-```
+`42 passed, 13 failed`
 
-Observed on 2026-03-30 (UTC):
+Full summary:
 
 ```text
---- annotations/applicators.json ---
-result: 15/15 passed | fail: 0
-
---- annotations/content.json ---
-result: 7/7 passed | fail: 0
-
---- annotations/core.json ---
-result: 4/4 passed | fail: 0
-
---- annotations/format.json ---
-result: 1/1 passed | fail: 0
-
---- annotations/meta-data.json ---
-result: 7/7 passed | fail: 0
-
---- annotations/unevaluated.json ---
-result: 20/20 passed | fail: 0
-
---- annotations/unknown.json ---
-result: 1/1 passed | fail: 0
-
-final result
 files: 7
 cases: 44
 tests: 55
-pass: 55
-fail: 0
+pass: 42
+fail: 13
 compile errors: 0
 runtime errors: 0
 ```
 
-## What The Harness Verifies
+## By File
 
-- metadata annotations such as `title`, `description`, and `default`
-- core annotation behavior
-- applicator-driven annotation collection
-- unevaluated behavior driven by collected annotations
-- unknown-keyword annotation handling
+- `applicators.json`: 13 passed, 2 failed
+- `content.json`: 3 passed, 4 failed
+- `core.json`: 4 passed, 0 failed
+- `format.json`: 1 passed, 0 failed
+- `meta-data.json`: 3 passed, 4 failed
+- `unevaluated.json`: 17 passed, 3 failed
+- `unknown.json`: 1 passed, 0 failed
 
-## Why The Result Matters
+## What Still Fails
 
-The important part is not only that Hyperjump passes these suite files, but that
-the repository now contains a dedicated, reproducible harness for running them.
-The harness resolves suite fixtures, registers schemas, collects annotations,
-normalizes schema locations, and compares the observed annotation maps to the
-expected assertions from the official suite.
+The failures are not random. They mostly fall into a few recognizable groups.
+
+### Metadata Annotations
+
+These are still failing:
+
+- `deprecated`
+- `readOnly`
+- `writeOnly`
+- `examples`
+
+At the moment, those annotations are not being collected the way the suite
+expects.
+
+### Content Annotations
+
+`contentMediaType`, `contentEncoding`, and `contentSchema` are still being
+reported in cases where the suite expects no annotation result.
+
+### Pattern-Based Schema Locations
+
+Some `patternProperties` annotations are still coming back with local absolute
+URIs like:
+
+```text
+https://annotation-harness.local/applicators.json/suite/1/schema#/patternProperties/^a
+```
+
+when the suite expects a normalized location like:
+
+```text
+#/patternProperties/%5Ea
+```
+
+So there is still a normalization problem there.
+
+### `not` And Unevaluated Behavior
+
+The remaining unevaluated failures are mostly around `not`, where extra
+annotation locations are still showing up in the collected output.
+
+## Quick Check
+
+Running only `meta-data.json` currently gives:
+
+`3 passed, 4 failed`
+
+That file is useful as a quick sanity check because it shows both working
+metadata annotations (`title`, `description`, `default`) and missing ones
+(`deprecated`, `readOnly`, `writeOnly`, `examples`).
+
+## Where I Would Improve It Next
+
+If I kept pushing on this harness, the next things I would look at are:
+
+- schema-location normalization for encoded pattern pointers
+- content annotation handling
+- separating harness bugs from real networknt behavior in the remaining cases
