@@ -1,63 +1,125 @@
-# JSON Schema Annotation Test Harness
+# Hyperjump Annotation Suite Harness
 
-This repository contains a test harness for running tests from the official JSON Schema Test Suite in Node.js.
+A small Node.js harness for the official JSON Schema annotation test suite.
 
-It includes:
+This repository targets `@hyperjump/json-schema` and turns the annotation suite
+fixtures into a runnable CLI with pass/fail reporting, per-file execution, and
+failure diffs that show which annotation assertion did not match.
 
-- a validation runner based on AJV
-- an annotation runner using Hyperjump JSON Schema to evaluate annotation assertions
+## Why This Repo Exists
 
-## Purpose
+I built this as a GSoC qualification-task style project focused on annotation
+tests rather than ordinary valid/invalid validation tests.
 
-This project was built as part of the “Unify the Test Suite” GSoC qualification task.
+The harness does four things:
 
-The goal is to:
+- loads suite files from `JSON-Schema-Test-Suite/annotations/tests`
+- registers each schema with Hyperjump's draft 2020-12 implementation
+- collects emitted annotations through Hyperjump's annotation plugin
+- compares actual annotations against the suite's expected assertions
 
-- load test cases from the JSON Schema Test Suite  
-- compile and execute test cases  
-- compare expected vs actual results  
-- print pass / fail output with a summary  
-- run annotation assertion checks based on the annotations suite  
+## Target Implementation
+
+The annotation runner in this repo is built around `@hyperjump/json-schema`.
+
+Why Hyperjump:
+
+- it exposes annotation data through a public plugin API
+- it can be driven directly from a small standalone Node.js harness
+- it supports the draft 2020-12 annotation behavior this suite exercises
+
+Implementation-selection notes are in
+[IMPLEMENTATION_SELECTION.md](./IMPLEMENTATION_SELECTION.md).
+
+## Current Result
+
+On this repository state, the full annotation suite in the local test-suite copy
+passes:
+
+`55/55 tests passed across 7 annotation files`
+
+Recorded run details are in
+[RESULTS.md](./RESULTS.md).
+
+The same full run is exercised in CI through
+`.github/workflows/annotations.yml`.
 
 ## Requirements
 
-- Node.js (v18+ recommended)  
-- npm  
+- Node.js 18+
+- npm
 
-## Structure
+## Install
 
-- runner.js – validation test runner  
-- annotation-runner.js – annotation assertion test runner  
-- JSON-Schema-Test-Suite – local copy of the test suite  
-
-## Installation and Usage
-
-~~~
+```bash
 npm install
+```
 
-node runner.js
-node runner.js draft2020-12
+For reproducible installs in CI:
 
-node annotation-runner.js
-node annotation-runner.js core.json
+```bash
+npm ci
+```
+
+## Usage
+
+Run the full annotation suite:
+
+```bash
+npm test
+```
+
+Run a single suite file:
+
+```bash
+node annotation-runner.js meta-data.json
+node annotation-runner.js JSON-Schema-Test-Suite/annotations/tests/meta-data.json
+```
+
+Use quiet output:
+
+```bash
+node annotation-runner.js --quiet
+```
+
+Select a release filter for `compatibility` metadata:
+
+```bash
 node annotation-runner.js --dialect=2020
-node annotation-runner.js core.json --dialect=2020 --quiet
-~~~
+```
+
+## Example Output
+
+```text
+running annotation tests...
+
+--- annotations/meta-data.json ---
+pass | title is collected as an annotation
+pass | description is collected as an annotation
+fail | deprecated is collected as an annotation
+  assertion: keyword=deprecated at location=
+  expected: {"#":true}
+  actual: missing
+
+result: 6/7 passed | fail: 1
+```
+
+## Project Layout
+
+- `annotation-runner.js` annotation-suite harness
+- `IMPLEMENTATION_SELECTION.md` target-selection rationale
+- `RESULTS.md` captured run results and observations
+- `.github/workflows/annotations.yml` CI job for the harness
+- `JSON-Schema-Test-Suite/` local copy of the upstream suite
 
 ## Notes
 
-- Validation tests and annotation tests follow different execution models.
-- The annotation runner evaluates assertions (`location`, `keyword`, `expected`) defined in the annotation test suite.
-- Annotations are collected using the Hyperjump JSON Schema implementation and compared against expected assertion values.
-- Test cases may define a `compatibility` field, which is used to filter tests based on the selected dialect.
-- When `valid` is present and no assertions exist, the validation result is compared against `valid`.
-- When assertions are present, pass/fail is determined by comparing collected annotations with expected values.
-- Output format is kept consistent as `pass | description` and `fail | description`.
+- The qualification deliverable in this repo is the annotation harness.
+- The runner compares annotation assertions by instance location and keyword.
+- If an assertion fails, the runner prints the failing keyword, location,
+  expected annotation map, and actual annotation map.
 
-## Source
+## Upstream Source
 
-https://github.com/json-schema-org/JSON-Schema-Test-Suite
-
-## License
-
-This project is intended for learning and experimentation as part of a GSoC qualification task.
+- JSON Schema Test Suite: https://github.com/json-schema-org/JSON-Schema-Test-Suite
+- Hyperjump JSON Schema: https://github.com/hyperjump-io/json-schema

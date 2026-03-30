@@ -3,11 +3,10 @@ const path = require("path")
 
 const root = path.join(__dirname, "JSON-Schema-Test-Suite", "annotations", "tests")
 
-const fileArg = process.argv.slice(2).find((arg) => !arg.startsWith("--"))
-const isQuiet = process.argv.includes("--quiet")
-const dialectArg = process.argv
-  .find((arg) => arg.startsWith("--dialect="))
-  ?.split("=")[1]
+const args = process.argv.slice(2)
+const fileArg = args.find((arg) => !arg.startsWith("--"))
+const isQuiet = args.includes("--quiet")
+const dialectArg = args.find((arg) => arg.startsWith("--dialect="))?.split("=")[1]
 
 const targetRelease = Number.parseInt(dialectArg || "2020", 10)
 const targetDialectUri = "https://json-schema.org/draft/2020-12/schema"
@@ -24,8 +23,15 @@ let summary = {
   runtimeErrors: 0,
 }
 
+let matchedFiles = 0
+
 function print(msg) {
   if (!isQuiet) console.log(msg)
+}
+
+function formatValue(value) {
+  if (typeof value === "undefined") return "missing"
+  return JSON.stringify(value)
 }
 
 async function initValidator() {
@@ -270,8 +276,10 @@ function sameExpected(actual, expected) {
   return true
 }
 
-function assertionsPass(assertions, annotationMap) {
-  if (!Array.isArray(assertions) || assertions.length === 0) return true
+function collectAssertionMismatches(assertions, annotationMap) {
+  if (!Array.isArray(assertions) || assertions.length === 0) return []
+
+  const mismatches = []
 
   for (const assertion of assertions) {
     const location = assertion.location || ""
@@ -280,12 +288,36 @@ function assertionsPass(assertions, annotationMap) {
     const key = `${location}\u0000${keyword}`
     const actual = annotationMap.get(key) || {}
 
-    if (!sameExpected(actual, expected)) {
-      return false
-    }
+    if (sameExpected(actual, expected)) continue
+
+    mismatches.push({
+      assertion: { location, keyword, expected },
+      actual,
+    })
   }
 
-  return true
+  return mismatches
+}
+
+function printAssertionMismatches(mismatches) {
+  for (const mismatch of mismatches) {
+    print(
+      `  assertion: keyword=${mismatch.assertion.keyword} at location=${mismatch.assertion.location}`
+    )
+    print(`  expected: ${formatValue(mismatch.assertion.expected)}`)
+    print(`  actual: ${formatValue(mismatch.actual)}`)
+  }
+}
+
+function normalizeRequestedFile(fileName) {
+  if (!fileArg) return true
+
+  const normalizedArg = fileArg.replace(/\\/g, "/")
+  return (
+    normalizedArg === fileName ||
+    normalizedArg.endsWith(`/${fileName}`) ||
+    normalizedArg.endsWith(`/annotations/${fileName}`)
+  )
 }
 
 async function runSingleTest(
@@ -304,6 +336,7 @@ async function runSingleTest(
 
   let result = false
   let annotations = []
+  let mismatches = []
 
   try {
     const plugin = new hyperjump.AnnotationsPlugin()
@@ -332,7 +365,8 @@ async function runSingleTest(
       getKeywordName,
       idPointerMap
     )
-    passed = assertionsPass(test.assertions, annotationMap)
+    mismatches = collectAssertionMismatches(test.assertions, annotationMap)
+    passed = mismatches.length === 0
   } else if (hasValid) {
     passed = result === test.valid
   } else {
@@ -347,6 +381,12 @@ async function runSingleTest(
     summary.fail++
     fileStats.fail++
     print(`fail | ${desc}`)
+    if (mismatches.length > 0) {
+      printAssertionMismatches(mismatches)
+    } else if (hasValid) {
+      print(`  expected valid: ${formatValue(test.valid)}`)
+      print(`  actual valid: ${formatValue(result)}`)
+    }
   }
 }
 
@@ -409,7 +449,9 @@ async function runCase(file, caseIndex, testCase, fileStats) {
 }
 
 async function runFile(file) {
-  if (fileArg && file !== fileArg) return
+  if (!normalizeRequestedFile(file)) return
+
+  matchedFiles++
 
   const fullPath = path.join(root, file)
   const name = `annotations/${file}`
@@ -449,6 +491,12 @@ async function main() {
 
   for (const f of files) {
     await runFile(f)
+  }
+
+  if (fileArg && matchedFiles === 0) {
+    console.error(`fatal error: suite file not found: ${fileArg}`)
+    process.exitCode = 1
+    return
   }
 
   console.log("\nfinal result")

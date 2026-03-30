@@ -1,18 +1,23 @@
 {
-  "name": "test-harness-json-schema",
+  "name": "hyperjump-annotation-suite-harness",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "Annotation-suite harness for Hyperjump JSON Schema",
+  "main": "annotation-runner.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node annotation-runner.js",
+    "test:quiet": "node annotation-runner.js --quiet",
     "run:annotations": "node annotation-runner.js"
   },
-  "keywords": [],
+  "keywords": [
+    "json-schema",
+    "annotations",
+    "hyperjump",
+    "test-harness"
+  ],
   "author": "",
   "license": "ISC",
   "dependencies": {
     "@hyperjump/browser": "1.3.1",
-    "@hyperjump/json-schema": "1.17.5",
-    "ajv": "^8.17.1"
+    "@hyperjump/json-schema": "1.17.5"
   }
 }
